@@ -334,10 +334,11 @@ PlayerService (actor, ~4.7k lines: queue, shuffle/repeat, auto-extend, smart shu
 - iOS-only behaviour: the audio session (`SystemAudioSessionController` does nothing on macOS, and
   route/interruption handling is compiled out), SiriKit media intents and the Siri audio entities
   (macOS 27+ API), the background-download app delegate, haptics.
-- The Mac uses the data protection keychain (`kSecUseDataProtectionKeychain` in `KeychainService`, plus
-  `keychain-access-groups` in the Mac entitlements), like iOS. It shares the default access group with the
-  iPhone build, so credentials saved by the iPhone app running on a Mac ("Designed for iPhone", same
-  bundle ID and container) stay readable.
+- The Mac keeps credentials in the login keychain, not the data protection keychain. The data protection
+  keychain needs `keychain-access-groups`, which needs a provisioning profile; on a free developer
+  account that expires after 7 days and the installed app stops launching. Don't add entitlements that
+  need a profile to `Maekster-macOS.entitlements`; `Scripts/install-mac.sh` fails if the app embeds one.
+  The cost: the Mac app can't read credentials saved by the iPhone build running on a Mac.
 - Local music folders: the sandboxed Mac keeps folder access only through security-scoped, read-only
   bookmarks (`LocalMusicBookmark`); iOS uses minimal bookmarks.
 - Unit tests stay iOS-only. Check the Mac side with the macOS build above.
