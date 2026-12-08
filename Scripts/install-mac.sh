@@ -1,6 +1,8 @@
 #!/bin/sh
 # Builds the Mac app (Release, signed with your Apple Development certificate) and installs it as
 # /Applications/mækster.app, replacing the copy that's there. Run it again after each update.
+# The Mac app has no entitlement that needs a provisioning profile, so the installed copy doesn't
+# expire (a free account's profiles last 7 days, and an app with an expired one won't launch).
 
 set -eu
 
@@ -38,7 +40,7 @@ archive="$work_dir/Maekster.xcarchive"
 destination="${MAEKSTER_INSTALL_DIR:-/Applications}/mækster.app"
 
 echo "Building (Release, macOS)…"
-# -allowProvisioningUpdates lets Xcode fetch the development profile the Keychain entitlement needs.
+# -allowProvisioningUpdates lets Xcode create the Apple Development certificate if it's missing.
 if ! xcodebuild archive \
     -project maekster.xcodeproj \
     -scheme Maekster \
@@ -54,6 +56,12 @@ fi
 
 app="$archive/Products/Applications/Maekster.app"
 codesign --verify --deep --strict "$app"
+
+if [ -e "$app/Contents/embedded.provisionprofile" ]; then
+    echo "The app embeds a provisioning profile, so the installed copy would stop launching when it" >&2
+    echo "expires. Remove the entitlement that needs it from Maekster-macOS.entitlements." >&2
+    exit 1
+fi
 
 # Quit a running copy the normal way, so it saves the playback position first.
 if pgrep -qf "mækster.app/Contents/MacOS/Maekster|Maekster.app/Contents/MacOS/Maekster"; then

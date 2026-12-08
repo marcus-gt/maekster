@@ -9,12 +9,15 @@ actor KeychainService: KeychainServiceProtocol {
         let data = try JSONEncoder().encode(value)
 
         let itemQuery = self.itemQuery(forKey: key)
-        let attributes: [String: Any] = [
-            kSecValueData as String:      data,
-            // AfterFirstUnlock allows Keychain reads while the screen is locked,
-            // required for auto-next playback transitions triggered in lock screen.
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        var attributes: [String: Any] = [
+            kSecValueData as String: data
         ]
+        #if os(iOS)
+        // AfterFirstUnlock allows Keychain reads while the screen is locked,
+        // required for auto-next playback transitions triggered in lock screen.
+        // The macOS login keychain has no data protection classes.
+        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        #endif
 
         // Update in place so a failed write preserves the existing credential.
         let updateStatus = SecItemUpdate(itemQuery as CFDictionary, attributes as CFDictionary)
@@ -62,18 +65,14 @@ actor KeychainService: KeychainServiceProtocol {
         }
     }
 
-    /// Identifies one credential. On macOS this asks for the data protection keychain, the one iOS
-    /// always uses: without it a Mac app reads the legacy login keychain and can't see credentials
-    /// saved by maekster's iPhone build running on the same Mac (#102).
+    /// Identifies one credential. On macOS this is the login keychain: the data protection keychain
+    /// needs a `keychain-access-groups` entitlement, and with it a provisioning profile that expires
+    /// after 7 days on a free developer account and stops the installed app from launching.
     private func itemQuery(forKey key: String) -> [String: Any] {
-        var query: [String: Any] = [
+        [
             kSecClass as String:       kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: key
         ]
-        #if os(macOS)
-        query[kSecUseDataProtectionKeychain as String] = true
-        #endif
-        return query
     }
 }
