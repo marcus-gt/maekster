@@ -128,15 +128,53 @@ enum MacShelfMetrics {
 
 // MARK: - Cells
 
-/// An album in a shelf: the cover, title and artist; opens the album page.
+/// An album in a shelf: the cover, title and artist; opens the album page. Hovering shows a play
+/// button on the cover.
 struct MacAlbumShelfCell: View {
     let album: AlbumID3
+
+    @Environment(\.appContainer) private var container
+    @State private var isHovered = false
 
     var body: some View {
         NavigationLink(value: MacRoute.album(id: album.id)) {
             AlbumGridCell(album: album, titleLineLimit: 2)
         }
         .buttonStyle(.plain)
+        // Outside the link, so a click on the button plays instead of opening the album.
+        .overlay(alignment: .top) {
+            if isHovered {
+                GeometryReader { geometry in
+                    playButton
+                        .padding(MaeksterSpacing.s)
+                        // The cover is the cell's top square.
+                        .frame(width: geometry.size.width, height: geometry.size.width,
+                               alignment: .bottomTrailing)
+                }
+                .transition(.opacity)
+            }
+        }
+        .onHover { inside in
+            withAnimation(.easeOut(duration: 0.15)) { isHovered = inside }
+        }
+    }
+
+    private var playButton: some View {
+        Button {
+            macPlayAlbums([album], shuffled: false, source: .album(id: album.id, name: album.name),
+                          container: container)
+        } label: {
+            Image(systemName: "play.fill")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.maeksterAccentText)
+                .frame(width: MaeksterControlSize.regular, height: MaeksterControlSize.regular)
+                .background(Circle().fill(MaeksterColors.accent))
+                .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help("Play")
+        .accessibilityLabel("Play")
     }
 }
 
