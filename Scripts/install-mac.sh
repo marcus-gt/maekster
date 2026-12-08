@@ -74,7 +74,8 @@ if pgrep -qf "mækster.app/Contents/MacOS/Maekster|Maekster.app/Contents/MacOS/M
     done
 fi
 
-echo "Installing $destination…"
+# Braces: without them sh reads the bytes of "…" as part of the variable name.
+echo "Installing ${destination}…"
 rm -rf "$destination"
 ditto "$app" "$destination"
 
